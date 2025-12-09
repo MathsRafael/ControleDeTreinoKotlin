@@ -28,6 +28,14 @@
         android:hint="Séries e Repetições (ex: 3x10)"
         android:layout_marginBottom="24dp" />
 
+    <EditText
+        android:id="@+id/inputCarga"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Carga (ex: 20kg)"
+        android:inputType="text"
+        android:layout_marginBottom="24dp" />
+
     <Button
         android:id="@+id/btnSalvarExercicio"
         android:layout_width="match_parent"

@@ -7,60 +7,69 @@ import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class ExerciciosActivity : AppCompatActivity() {
 
-    lateinit var adapter: ExercicioAdapter
-    lateinit var listaExerciciosDados: MutableList<String>
-    var nomeTreino: String? = ""
+    private lateinit var adapter: ExercicioAdapter
+    private val db by lazy { AppDatabase.getDatabase(this) }
+
+    private var treinoId: Int = -1
+    private var treinoNome: String? = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_exercicios)
 
-        val txtTituloTreino = findViewById<TextView>(R.id.txtTituloTreino)
-        val btnNovoExercicio = findViewById<Button>(R.id.btnNovoExercicio)
+        val txtTitulo = findViewById<TextView>(R.id.txtTituloTreino)
+        val btnNovo = findViewById<Button>(R.id.btnNovoExercicio)
         val btnVoltar = findViewById<Button>(R.id.btnVoltarExercicio)
 
-        nomeTreino = intent.getStringExtra("treino")
-        txtTituloTreino.text = nomeTreino
+        treinoId = intent.getIntExtra("treinoId", -1)
+        treinoNome = intent.getStringExtra("treinoNome")
 
-        btnNovoExercicio.setOnClickListener {
+        txtTitulo.text = treinoNome
+
+        btnNovo.setOnClickListener {
             val intent = Intent(this, CadastroExercicioActivity::class.java)
-            intent.putExtra("treino", nomeTreino)
+            intent.putExtra("treinoId", treinoId)
             startActivity(intent)
         }
 
-        btnVoltar.setOnClickListener {
-            finish()
-        }
+        btnVoltar.setOnClickListener { finish() }
     }
 
     override fun onResume() {
         super.onResume()
-        atualizarLista()
+        if (treinoId != -1) atualizarLista()
     }
 
-    fun atualizarLista() {
-        val listaExercicios = findViewById<ListView>(R.id.listaExercicios)
+    private fun atualizarLista() {
+        val listaView = findViewById<ListView>(R.id.listaExercicios)
 
-        listaExerciciosDados = Dados.listaExercicios[nomeTreino] ?: mutableListOf()
+        lifecycleScope.launch {
+            val listaExercicios = db.appDao().getExerciciosDoTreino(treinoId)
 
-        adapter = ExercicioAdapter(this, listaExerciciosDados,
-            aoClicarEditar = { posicao ->
-                val intent = Intent(this, CadastroExercicioActivity::class.java)
-                intent.putExtra("treino", nomeTreino)
-                intent.putExtra("posicao", posicao)
-                intent.putExtra("exercicioAtual", listaExerciciosDados[posicao])
-                startActivity(intent)
-            },
-            aoClicarExcluir = { posicao ->
-                Dados.listaExercicios[nomeTreino]?.removeAt(posicao)
-                atualizarLista()
-                Toast.makeText(this, "Excluído com sucesso!", Toast.LENGTH_SHORT).show()
-            }
-        )
-
-        listaExercicios.adapter = adapter
+            adapter = ExercicioAdapter(this@ExerciciosActivity, listaExercicios,
+                aoClicarEditar = { exercicio ->
+                    val intent = Intent(this@ExerciciosActivity, CadastroExercicioActivity::class.java)
+                    intent.putExtra("treinoId", treinoId)
+                    intent.putExtra("exercicioId", exercicio.id)
+                    intent.putExtra("nome", exercicio.nome)
+                    intent.putExtra("series", exercicio.series)
+                    intent.putExtra("carga", exercicio.carga)
+                    startActivity(intent)
+                },
+                aoClicarExcluir = { exercicio ->
+                    lifecycleScope.launch {
+                        db.appDao().deletarExercicio(exercicio)
+                        atualizarLista()
+                        Toast.makeText(this@ExerciciosActivity, "Excluído!", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            )
+            listaView.adapter = adapter
+        }
     }
 }

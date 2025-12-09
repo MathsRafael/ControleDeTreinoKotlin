@@ -3,58 +3,65 @@ package com.example.controledetreino
 import android.os.Bundle
 import android.widget.Button
 import android.widget.EditText
-import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class CadastroExercicioActivity : AppCompatActivity() {
+
+    private val db by lazy { AppDatabase.getDatabase(this) }
+    private var treinoId: Int = -1
+    private var exercicioId: Int = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_cadastro_exercicio)
 
-        val txtTitulo = findViewById<TextView>(R.id.txtTituloTreino)
         val inputNome = findViewById<EditText>(R.id.inputNomeExercicio)
         val inputSeries = findViewById<EditText>(R.id.inputSeriesRepeticoes)
+        val inputCarga = findViewById<EditText>(R.id.inputCarga)
         val btnSalvar = findViewById<Button>(R.id.btnSalvarExercicio)
         val btnVoltar = findViewById<Button>(R.id.btnVoltarCadastro)
 
-        val nomeTreino = intent.getStringExtra("treino")
-        val exercicioAtual = intent.getStringExtra("exercicioAtual")
-        val posicao = intent.getIntExtra("posicao", -1)
+        treinoId = intent.getIntExtra("treinoId", -1)
+        exercicioId = intent.getIntExtra("exercicioId", 0)
 
-        btnVoltar.setOnClickListener {
-            finish()
+        if (exercicioId != 0) {
+            inputNome.setText(intent.getStringExtra("nome"))
+            inputSeries.setText(intent.getStringExtra("series"))
+            inputCarga.setText(intent.getStringExtra("carga"))
+            btnSalvar.text = "Atualizar"
         }
 
-        if (posicao != -1 && exercicioAtual != null) {
-            val partes = exercicioAtual.split(" - ")
-            if (partes.size == 2) {
-                inputNome.setText(partes[0])
-                inputSeries.setText(partes[1])
-            } else {
-                inputNome.setText(exercicioAtual)
-            }
-            btnSalvar.text = "Atualizar Exercício"
-        }
+        btnVoltar.setOnClickListener { finish() }
 
         btnSalvar.setOnClickListener {
             val nome = inputNome.text.toString()
             val series = inputSeries.text.toString()
+            val carga = inputCarga.text.toString()
 
-            if (nome.isNotEmpty() && series.isNotEmpty()) {
-                val novoExercicio = "$nome - $series"
+            if (nome.isNotEmpty() && series.isNotEmpty() && treinoId != -1) {
+                lifecycleScope.launch {
+                    val exercicio = Exercicio(
+                        id = exercicioId,
+                        treinoId = treinoId,
+                        nome = nome,
+                        series = series,
+                        carga = carga
+                    )
 
-                if (posicao != -1) {
-                    Dados.listaExercicios[nomeTreino]?.set(posicao, novoExercicio)
-                    Toast.makeText(this, "Exercício atualizado!", Toast.LENGTH_SHORT).show()
-                } else {
-                    Dados.listaExercicios[nomeTreino]?.add(novoExercicio)
-                    Toast.makeText(this, "Exercício criado!", Toast.LENGTH_SHORT).show()
+                    if (exercicioId == 0) {
+                        db.appDao().inserirExercicio(exercicio)
+                    } else {
+                        db.appDao().atualizarExercicio(exercicio)
+                    }
+
+                    Toast.makeText(this@CadastroExercicioActivity, "Salvo com sucesso!", Toast.LENGTH_SHORT).show()
+                    finish()
                 }
-
-                finish()
             } else {
-                Toast.makeText(this, "Preencha todos os campos", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Preencha os dados corretamente", Toast.LENGTH_SHORT).show()
             }
         }
     }

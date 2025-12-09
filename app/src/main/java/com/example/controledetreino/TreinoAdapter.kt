@@ -10,26 +10,23 @@ import android.widget.TextView
 
 class TreinoAdapter(
     context: Context,
-    private val listaTreinos: MutableList<String>,
-    private val aoClicarTreino: (Int) -> Unit,
-    private val aoClicarExcluir: (Int) -> Unit
-) : ArrayAdapter<String>(context, 0, listaTreinos) {
+    private val listaTreinos: List<Treino>,
+    private val aoClicarTreino: (Treino) -> Unit,
+    private val aoClicarExcluir: (Treino) -> Unit
+) : ArrayAdapter<Treino>(context, 0, listaTreinos) {
 
     override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
         val view = convertView ?: LayoutInflater.from(context).inflate(R.layout.item_treino, parent, false)
-
-        val treino = listaTreinos[position]
+        val treino = getItem(position)
 
         val txtNome = view.findViewById<TextView>(R.id.txtNomeTreino)
         val btnExcluir = view.findViewById<ImageView>(R.id.btnExcluirTreino)
 
-        txtNome.text = treino
+        if (treino != null) {
+            txtNome.text = treino.nome
 
-        view.setOnClickListener {
-            aoClicarTreino(position)
-        }
-        btnExcluir.setOnClickListener {
-            aoClicarExcluir(position)
+            view.setOnClickListener { aoClicarTreino(treino) }
+            btnExcluir.setOnClickListener { aoClicarExcluir(treino) }
         }
 
         return view
